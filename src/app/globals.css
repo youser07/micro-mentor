@@ -1,0 +1,53 @@
+/**
+ * 🎨 Global Styles
+ * Tailwind directives + custom CSS variables
+ */
+
+ @tailwind base;
+ @tailwind components;
+ @tailwind utilities;
+ 
+ @layer base {
+   :root {
+     --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+   }
+ 
+   body {
+     @apply bg-cosmic-void text-cosmic-lavender antialiased;
+     font-family: var(--font-inter);
+   }
+ 
+   /* Smooth scroll behavior */
+   html {
+     scroll-behavior: smooth;
+   }
+ 
+   /* Custom scrollbar */
+   ::-webkit-scrollbar {
+     width: 8px;
+   }
+ 
+   ::-webkit-scrollbar-track {
+     @apply bg-cosmic-void;
+   }
+ 
+   ::-webkit-scrollbar-thumb {
+     @apply bg-cosmic-lavender/30 rounded-full;
+   }
+ 
+   ::-webkit-scrollbar-thumb:hover {
+     @apply bg-cosmic-lavender/50;
+   }
+ }
+ 
+ @layer utilities {
+   /* Radial gradient utility */
+   .bg-gradient-radial {
+     background-image: radial-gradient(circle, var(--tw-gradient-stops));
+   }
+ 
+   /* Text glow effect */
+   .text-glow {
+     text-shadow: 0 0 20px currentColor;
+   }
+ }
