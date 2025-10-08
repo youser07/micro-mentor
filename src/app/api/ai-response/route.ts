@@ -1,51 +1,58 @@
 /**
- * 🤖 AI Response API Route
- * Server-side AI integration (OpenAI or Anthropic)
+ * 🤖 AI Response API Route — Groq (FREE Real AI!)
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getSentimentColor } from '@/lib/ai'
+import Groq from 'groq-sdk'
 
-// Choose your AI provider based on env
-const AI_PROVIDER = process.env.AI_PROVIDER || 'openai'
 const AI_API_KEY = process.env.AI_API_KEY
+const AI_PROVIDER = process.env.AI_PROVIDER || 'groq'
 
 export async function POST(request: NextRequest) {
   try {
     const { entry } = await request.json()
 
     if (!entry || typeof entry !== 'string') {
-      return NextResponse.json(
-        { error: 'Invalid entry text' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'Invalid entry text' }, { status: 400 })
     }
 
     if (!AI_API_KEY) {
-      // Return fallback if no API key is configured
       return NextResponse.json({
-        text: "Thank you for sharing. I'm here to support you on your journey. 🌟",
+        text: "Thank you for sharing. Please configure your AI API key. 🌟",
         sentiment: 'neutral',
         color: getSentimentColor('neutral'),
       })
     }
 
     let aiText = ''
-    let sentiment = 'neutral'
+    let sentiment: 'positive' | 'neutral' | 'challenging' = 'neutral'
 
-    // OpenAI Integration
-    if (AI_PROVIDER === 'openai') {
-      const OpenAI = (await import('openai')).default
-      const openai = new OpenAI({ apiKey: AI_API_KEY })
+    if (AI_PROVIDER === 'groq') {
+      console.log('⚡ Calling Groq AI (FREE & FAST)...')
 
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4',
+      const groq = new Groq({ apiKey: AI_API_KEY })
+
+      const completion = await groq.chat.completions.create({
+        model: 'llama-3.3-70b-versatile', // Updated free model (current)
         messages: [
           {
             role: 'system',
-            content: `You are a compassionate, empathetic AI mentor for personal growth and journaling. 
-            Respond with warmth, insight, and encouragement. Keep responses under 100 words. 
-            After your response, on a new line, add "SENTIMENT:" followed by one word: positive, neutral, or challenging.`,
+            content: `You are a warm, compassionate AI journaling mentor. Your purpose is to:
+- Acknowledge the user's feelings with empathy
+- Offer gentle encouragement and validation
+- Provide thoughtful insights when appropriate
+- Be supportive without being prescriptive
+- Keep responses to 2-3 sentences (max 80 words)
+
+After your response, on a new line, add "SENTIMENT:" followed by ONE word:
+- "positive" if the entry expresses gratitude, joy, excitement, or contentment
+- "challenging" if it expresses difficulty, sadness, anxiety, or struggle  
+- "neutral" for reflective or observational entries
+
+Example format:
+Your compassionate response here.
+SENTIMENT: positive`,
           },
           {
             role: 'user',
@@ -57,37 +64,23 @@ export async function POST(request: NextRequest) {
       })
 
       const fullResponse = completion.choices[0]?.message?.content || ''
+      console.log('✅ Groq response received:', fullResponse.substring(0, 100) + '...')
+
+      // Parse response and sentiment
       const parts = fullResponse.split('SENTIMENT:')
       aiText = parts[0].trim()
-      sentiment = parts[1]?.trim().toLowerCase() || 'neutral'
-    }
+      const sentimentRaw = parts[1]?.trim().toLowerCase() || 'neutral'
 
-    // Anthropic Claude Integration
-    else if (AI_PROVIDER === 'anthropic') {
-      const Anthropic = (await import('@anthropic-ai/sdk')).default
-      const anthropic = new Anthropic({ apiKey: AI_API_KEY })
+      // Normalize sentiment
+      if (sentimentRaw.includes('positive')) {
+        sentiment = 'positive'
+      } else if (sentimentRaw.includes('challenging')) {
+        sentiment = 'challenging'
+      } else {
+        sentiment = 'neutral'
+      }
 
-      const message = await anthropic.messages.create({
-        model: 'claude-3-sonnet-20240229',
-        max_tokens: 150,
-        messages: [
-          {
-            role: 'user',
-            content: `You are a compassionate AI mentor. Respond warmly to this journal entry in under 100 words. 
-            Then add "SENTIMENT:" followed by positive, neutral, or challenging.\n\n${entry}`,
-          },
-        ],
-      })
-
-      const fullResponse = message.content[0].type === 'text' ? message.content[0].text : ''
-      const parts = fullResponse.split('SENTIMENT:')
-      aiText = parts[0].trim()
-      sentiment = parts[1]?.trim().toLowerCase() || 'neutral'
-    }
-
-    // Normalize sentiment
-    if (!['positive', 'neutral', 'challenging'].includes(sentiment)) {
-      sentiment = 'neutral'
+      console.log('✨ Parsed:', { sentiment, textLength: aiText.length })
     }
 
     return NextResponse.json({
@@ -95,15 +88,39 @@ export async function POST(request: NextRequest) {
       sentiment,
       color: getSentimentColor(sentiment),
     })
-  } catch (error) {
-    console.error('AI API Error:', error)
+  } catch (error: any) {
+    console.error('💥 Groq Error:', error.message || error)
+
+    // Handle specific errors
+    if (error.message?.includes('rate_limit')) {
+      return NextResponse.json(
+        {
+          text: "You've reached the free rate limit for today. Please try again tomorrow or wait a few minutes. 🕐",
+          sentiment: 'neutral',
+          color: getSentimentColor('neutral'),
+        },
+        { status: 200 }
+      )
+    }
+
+    if (error.message?.includes('invalid') || error.message?.includes('api_key')) {
+      return NextResponse.json(
+        {
+          text: 'Invalid Groq API key. Please check your configuration. ⚙️',
+          sentiment: 'neutral',
+          color: getSentimentColor('neutral'),
+        },
+        { status: 200 }
+      )
+    }
+
     return NextResponse.json(
       {
-        text: "I'm here for you, even when words are hard to find. 💜",
+        text: "I'm here for you. There was a temporary issue, but your thoughts matter. Please try again. 💜",
         sentiment: 'neutral',
         color: getSentimentColor('neutral'),
       },
-      { status: 500 }
+      { status: 200 }
     )
   }
 }
